@@ -44,6 +44,29 @@ unintentional data loss. Furthermore, there is currently no community consensus
 around how to handle CRDs and their lifecycle. As this evolves, Helm will add
 support for those use cases.
 
+### CRDs Rendered From `templates/` Are Ordinary Resources
+
+The caveat above is about the `crds` directory, which Helm installs once and
+never deletes. A `CustomResourceDefinition` that a chart renders from
+`templates/` does not take that path: it reaches the cluster with the rest of
+the release, is recorded in the release manifest, and is therefore **deleted by
+`helm uninstall`** exactly like a `Deployment` or a `Service`.
+
+If such a CRD has to outlive the release, opt that one resource out:
+
+```yaml
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: foos.example.com
+  annotations:
+    helm.sh/resource-policy: keep
+```
+
+Helm leaves resources carrying that annotation out of the set it deletes. See
+[Tell Helm Not To Uninstall a
+Resource](../howto/charts_tips_and_tricks.md#tell-helm-not-to-uninstall-a-resource).
+
 The `--dry-run` flag of `helm install` and `helm upgrade` is not currently
 supported for CRDs. The purpose of "Dry Run" is to validate that the output of
 the chart will actually work if sent to the server. But CRDs are a modification
