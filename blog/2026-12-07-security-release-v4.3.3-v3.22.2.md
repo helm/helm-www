@@ -12,7 +12,7 @@ We recommend that all users upgrade.
 
 Important: addressing the vulnerabilities required altering Helm's behavior, behavior that existing end-user workflows may depend on. Helm may make behavioral (backwards incompatible) changes to address security vulnerabilities, as described by HIP-0004.
 
-Read [Before you upgrade: breaking changes](#before-you-upgrade-breaking-changes) for a description of changes.
+Read [Before you upgrade: breaking changes](./2026-12-07-security-release-v4.3.3-v3.22.2.md#before-you-upgrade-breaking-changes) for a description of changes.
 
 <!-- truncate -->
 
