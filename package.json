@@ -26,7 +26,7 @@
     "@octokit/rest": "^22.0.1",
     "clsx": "^2.0.0",
     "docusaurus-plugin-remote-content": "^4.0.0",
-    "js-yaml": "^5.5.0",
+    "js-yaml": "^5.5.1",
     "ora": "^10.0.0",
     "p-limit": "^7.3.0",
     "prism-react-renderer": "^2.3.0",
@@ -34,14 +34,14 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-icons": "^5.5.0",
-    "simple-git": "^4.1.0"
+    "simple-git": "^4.2.1"
   },
   "devDependencies": {
-    "@algolia/client-search": "^5.65.0",
+    "@algolia/client-search": "^5.65.1",
     "@docusaurus/module-type-aliases": "^3.10.2",
     "@docusaurus/types": "^3.10.2",
     "@types/react": "^19.3.3",
-    "baseline-browser-mapping": "^2.11.41",
+    "baseline-browser-mapping": "^2.11.42",
     "jsdom": "^31.0.1",
     "postcss": "^8.5",
     "search-insights": "^2.0.0",
