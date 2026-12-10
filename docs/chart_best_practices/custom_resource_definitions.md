@@ -61,6 +61,30 @@ behind removing templating support from CRDs. With the new `crds` method of CRD
 installation, we now ensure that `helm` has completely valid information about
 the current state of the cluster.
 
+### CRDs Rendered From `templates/` Are Ordinary Resources
+
+The caveat above is about the `crds` directory, which Helm installs once and
+never deletes. A `CustomResourceDefinition` that a chart renders from
+`templates/` does not take that path: it reaches the cluster with the rest of
+the release, is recorded in the release manifest, and is therefore **deleted by
+`helm uninstall`** exactly like a `Deployment` or a `Service`. Deleting a CRD
+also deletes every custom resource of that kind in the cluster.
+
+If such a CRD has to outlive the release, opt that one resource out:
+
+```yaml
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: foos.example.com
+  annotations:
+    helm.sh/resource-policy: keep
+```
+
+Helm leaves resources carrying that annotation out of the set it deletes. See
+[Tell Helm Not To Uninstall a
+Resource](../howto/charts_tips_and_tricks.md#tell-helm-not-to-uninstall-a-resource).
+
 ### Method 2: Separate Charts
 
 Another way to do this is to put the CRD definition in one chart, and then put
