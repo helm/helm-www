@@ -131,6 +131,8 @@ Platforms, distributions, and services that include Helm support.
   Kubernetes which uses Helm for
   [promoting](https://jenkins-x.io/docs/getting-started/promotion/) applications
   through environments via GitOps
+- [Buddy.Works](https://buddy.works/actions/helm-cli) - pipelines with a built-in
+  Helm CLI action for installing and upgrading releases on Kubernetes clusters
 
 ## Misc
 
