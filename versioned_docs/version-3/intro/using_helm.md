@@ -234,7 +234,7 @@ You can then override any of these settings in a YAML formatted file, and then
 pass that file during installation.
 
 ```console
-$ echo '{mariadb.auth.database: user0db, mariadb.auth.username: user0}' > values.yaml
+$ echo '{mariadb: {auth: {database: user0db, username: user0}}}' > values.yaml
 $ helm install -f values.yaml bitnami/wordpress --generate-name
 ```
 
@@ -369,7 +369,9 @@ In the above case, the `happy-panda` release is upgraded with the same chart,
 but with a new YAML file:
 
 ```yaml
-mariadb.auth.username: user1
+mariadb:
+  auth:
+    username: user1
 ```
 
 We can use `helm get values` to see whether that new setting took effect.
