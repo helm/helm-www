@@ -129,7 +129,7 @@ Platforms, distributions, and services that include Helm support.
 - [Kubernetic](https://kubernetic.com/) - Kubernetes Desktop Client
 - [Jenkins X](https://jenkins-x.io/) - open source automated CI/CD for
   Kubernetes which uses Helm for
-  [promoting](https://jenkins-x.io/docs/getting-started/promotion/) applications
+  [promoting](https://jenkins-x.io/v3/develop/environments/promotion/) applications
   through environments via GitOps
 
 ## Misc
