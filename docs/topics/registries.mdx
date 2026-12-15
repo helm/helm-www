@@ -12,9 +12,11 @@ It is recommended to use container registries with [OCI](https://www.opencontain
 
 ## Using an OCI-based registry
 
-### Helm repositories in OCI-based registries
+### OCI repositories and Helm chart repositories
 
-A [Helm repository](/topics/chart_repository.md) is a way to house and distribute packaged Helm charts. An OCI-based registry can contain zero or more Helm repositories and each of those repositories can contain zero or more packaged Helm charts.
+In an OCI registry, an *OCI repository* is a named path (such as `myorg/mychart`) that holds tagged or digest-addressed artifacts, for example all versions of a single packaged Helm chart.
+A [Helm chart repository](/topics/chart_repository.md) is a catalog of charts described by an `index.yaml` file.
+An OCI registry can store individual chart artifacts, and it can also host a chart repository's `index.yaml` itself as an OCI artifact (see [Chart repository indexes in OCI registries](#chart-repository-indexes-in-oci-registries)).
 
 ### Use hosted registries
 
@@ -164,6 +166,135 @@ NOTES:
 ...
 ```
 
+## Chart repository indexes in OCI registries
+
+A chart repository's `index.yaml` can be stored in an OCI registry as an OCI v1.1 artifact (see [Helm repository index manifest](#helm-repository-index-manifest) for the artifact format), so you can publish, mirror, search, and consume multi-chart repositories without running a separate HTTP server.
+
+### Publishing an OCI chart repository
+
+Push the chart archives first with `helm push`, then generate `index.yaml` and upload it with `helm repo push`:
+
+```console
+$ helm package ./mychart
+$ helm push mychart-0.1.0.tgz oci://registry.example.com/platform
+$ helm repo index . --url oci://
+$ helm repo push index.yaml oci://registry.example.com/platform/index:latest
+```
+
+`helm repo push` uploads only the index file and does not upload charts.
+
+### Consuming an OCI chart repository
+
+Add the index artifact with `helm repo add`, then update, search offline, and install charts just like an HTTP repository:
+
+```console
+$ helm repo add platform oci://registry.example.com/platform/index
+$ helm repo update platform
+$ helm search repo platform/
+$ helm install demo platform/mychart
+```
+
+`helm search repo` reads only the local cache and works offline.
+`upgrade`, `template`, `pull`, and `show` also resolve `<repo>/<chart>` references through the cached index.
+
+To resolve a chart from an OCI index without adding it to `repositories.yaml`, pass `--repo`:
+
+```console
+$ helm pull mychart --repo oci://registry.example.com/platform/index --version '^0.1'
+```
+
+### Repository references and digest pinning
+
+An OCI repository URL names the index artifact directly:
+
+```text
+oci://<host>[:<port>]/<path>[:<tag>][@<digest>]
+```
+
+- Any valid OCI tag can be used (for example `latest`, `stable`, or `v2`); unlike chart versions, `+` in an index tag is rejected rather than converted to `_`.
+- When neither a tag nor a digest is specified, the tag defaults to `latest`.
+- When both a tag and a digest are specified, the digest wins and the tag is ignored.
+
+To pin a repository to an immutable index revision, add it by digest:
+
+```console
+$ helm repo add platform oci://registry.example.com/platform/index@sha256:dfbf8a078cd77600ed6b2d441169cc7ee0c577a00f5ff3759a058ffec30afcc0
+```
+
+### Relative vs. absolute chart URLs and mirroring
+
+`helm repo index` supports two `oci://` forms for `--url` (in both, `+` in chart SemVer build metadata becomes `_` in the OCI tag):
+
+- **Relative URLs (`--url oci://`)**: writes `./<name>:<version>` (or `./<subdir>/<name>:<version>` for charts in subdirectories).
+  Relative references resolve against the parent namespace of the index artifact — for example, `./mychart:0.1.0` inside `oci://registry.example.com/platform/index:latest` resolves to `oci://registry.example.com/platform/mychart:0.1.0`.
+  - **Pros**: the entire namespace (charts and index artifact) can be mirrored to another registry or an air-gapped environment with `oras cp`, Harbor replication, or similar tools without rewriting `index.yaml` or invalidating digests and signatures.
+  - **Cons**: all charts referenced by relative URLs must live under the same parent namespace as the index artifact.
+- **Absolute URLs (`--url oci://registry.example.com/platform`)**: writes `oci://registry.example.com/platform/<name>:<version>`.
+  - **Pros**: an index can list charts hosted in different namespaces or on different registries.
+  - **Cons**: mirroring the catalog to a new host or path requires regenerating or rewriting `index.yaml`.
+
+Relative OCI references in `index.yaml` must start with `./` (or a subdirectory path); a bare `mychart:0.1.0` is rejected because it parses as a URL scheme.
+
+### Credentials and `--plain-http`
+
+- By default, Helm authenticates using credentials from `helm registry login` (or Docker credential helpers configured in `$HELM_REGISTRY_CONFIG`).
+- Credentials supplied with `helm repo add --username`/`--password` (or CLI flags with `--repo`) are scoped to the index's registry host.
+  If `index.yaml` references a chart on a different registry, Helm uses `helm registry login` credentials for that registry and does not send the repository's credentials to it.
+- Passing `--pass-credentials-all` sends the repository's `--username`/`--password` to every registry referenced by the index, and **stops** `helm registry login` credentials from being used for other registries.
+- `--plain-http` opts into unencrypted HTTP for an `oci://` repository:
+
+```console
+$ helm repo add platform oci://localhost:5000/platform/index:v2 --plain-http
+```
+
+`helm repo add` stores `--plain-http` as `plain_http: true` in `repositories.yaml`.
+Like credentials, `plain_http` applies only to the repository's own registry host and never downgrades downloads from another registry listed in the index.
+
+### Digest verification
+
+Every chart downloaded through an OCI-hosted `index.yaml` — via `<repo>/<chart>`, `--repo oci://...`, or an index-backed dependency — is checked against the `digest` (SHA-256) in its index entry.
+If the downloaded archive does not match, Helm fails the command and discards the downloaded file.
+Provenance checks (`--verify`) work alongside digest verification.
+
+### Caveats
+
+- **Last-writer-wins pushes**: OCI registries have no atomic tag compare-and-swap, so concurrent `helm repo push` runs targeting the same tag overwrite each other.
+  Serialize index updates in CI or publish versioned tags.
+- **Immutable-tag policies**: a registry with tag immutability enabled on the index repository rejects updates to a moving tag such as `latest`.
+  Use immutable version tags for the index or exclude the index repository from the immutability rule.
+- **Registry garbage collection**: garbage collection of unreferenced manifests can delete older index revisions and break digest-pinned references.
+- **Re-packaging changes chart digests**: running `helm package` again produces a different `.tgz` SHA-256 unless timestamps are fixed (for example with `SOURCE_DATE_EPOCH`).
+  Run `helm repo index` on the exact `.tgz` file uploaded with `helm push`, or digest verification will fail when users download the chart.
+- **Adding charts to an existing index**: `helm repo index` only indexes local `.tgz` files unless `--merge` is given.
+  To add charts incrementally, fetch the current index first — either run `helm repo update` and copy `$HELM_REPOSITORY_CACHE/<name>-index.yaml`, or pull it with `oras pull` and `gunzip index.yaml.gz` — then merge and push:
+
+```console
+$ helm repo index . --url oci:// --merge existing-index.yaml
+$ helm repo push index.yaml oci://registry.example.com/platform/index:latest
+```
+
+- **Pre-OCI-1.1 registries**: if a registry rejects OCI 1.1 manifests (empty config or `artifactType`), push the index as an OCI 1.0 artifact using `oras`:
+
+```console
+$ oras push --image-spec v1.0 \
+    --artifact-type application/vnd.cncf.helm.repository.index.v1+yaml \
+    registry.example.com/platform/index:latest \
+    index.yaml:application/vnd.cncf.helm.repository.index.v1+yaml
+```
+
+  Helm accepts this format when pulling the index.
+
+### Using Helm v3 and v4 side by side
+
+Helm v3 and Helm v4 share the same default `repositories.yaml` and repository cache (`$HELM_CONFIG_HOME` and `$HELM_CACHE_HOME`).
+If you run both versions against the same configuration:
+
+- After Helm v4 adds an `oci://` repository, running `helm repo update` (with no repository names) in Helm v3 fails and exits non-zero, which breaks `set -e` scripts.
+- Any `helm repo add` or `helm repo remove` in Helm v3 (or an older Helm v4) rewrites `repositories.yaml` and drops the unknown `plain_http` field, so the next Helm v4 `repo update` on that plain-HTTP repository attempts HTTPS and fails.
+- An older Helm resolving `<repo>/<chart>` from a cache written by Helm v4 applies HTTP directory semantics to relative OCI chart URLs (producing references such as `.../index:latest/mychart:0.1.0`) and fails.
+
+To avoid these conflicts, set separate `HELM_CONFIG_HOME` and `HELM_CACHE_HOME` directories for Helm v3 and Helm v4.
+
 ## Installing charts with digest
 
 Installing a chart with a digest is more secure than a tag because digests are immutable.
@@ -184,15 +315,36 @@ NOTES:
 
 Dependencies of a chart can be pulled from a registry using the `dependency update` subcommand.
 
-The `repository` for a given entry in `Chart.yaml` is specified as the registry reference without the basename:
+An `oci://` dependency can be resolved either directly by OCI prefix (without an index) or through a configured OCI chart repository's cached `index.yaml`:
 
-```
+| `dependencies[].repository` | Resolution behavior |
+|---|---|
+| `oci://...` not matching `repositories.yaml` | Direct OCI chart prefix `<repository>/<name>:<version>` |
+| `@<alias>`, `alias:<name>`, or `oci://...` matching `repositories.yaml` | Resolved via the repository's cached `index.yaml` and digest-verified |
+
+For a direct OCI prefix, specify the registry reference without the chart name:
+
+```yaml
 dependencies:
   - name: mychart
     version: "2.7.0"
     repository: "oci://localhost:5000/myrepo"
 ```
-This will fetch `oci://localhost:5000/myrepo/mychart:2.7.0` when `dependency update` is executed.
+
+This fetches `oci://localhost:5000/myrepo/mychart:2.7.0` when `helm dependency update` is executed.
+
+For a dependency resolved through an OCI chart repository index, use the repository's `@<alias>` (after adding it with `helm repo add`):
+
+```yaml
+dependencies:
+  - name: mychart
+    version: "^0.1"
+    repository: "@platform"
+```
+
+Prefer `@<alias>` over a literal `oci://...` index reference in `Chart.yaml`.
+A literal `oci://...` reference resolves through an index only on machines where that exact repository is configured in `repositories.yaml`; on any other machine, Helm treats it as a direct OCI prefix instead.
+Using `@<alias>` fails explicitly (`no repository definition for @platform`) when the repository has not been configured.
 
 ## Helm chart manifest
 
@@ -243,8 +395,54 @@ The following example contains a
 }
 ```
 
+## Helm repository index manifest
+
+`helm repo push` wraps `index.yaml` in an [OCI Image Manifest](https://github.com/opencontainers/image-spec/blob/v1.1.1/manifest.md#guidelines-for-artifact-usage) with:
+
+- `artifactType`: `application/vnd.cncf.helm.repository.index.v1+yaml`
+- `config`: empty config (`application/vnd.oci.empty.v1+json`)
+- `layers`: one gzip-compressed `index.yaml` layer with media type `application/vnd.cncf.helm.repository.index.v1.yaml+gzip` and title annotation `index.yaml.gz`
+
+Example manifest produced by `helm repo push`:
+
+```json
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "artifactType": "application/vnd.cncf.helm.repository.index.v1+yaml",
+  "config": {
+    "mediaType": "application/vnd.oci.empty.v1+json",
+    "digest": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "size": 2,
+    "data": "e30="
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.cncf.helm.repository.index.v1.yaml+gzip",
+      "digest": "sha256:ab54ee5d5ce074d6449b02a68b60eedecbbd0d95ee5457000c4633f1bed2c7e5",
+      "size": 250,
+      "annotations": {
+        "org.opencontainers.image.title": "index.yaml.gz"
+      }
+    }
+  ],
+  "annotations": {
+    "org.opencontainers.image.created": "2026-12-14T00:00:00Z"
+  }
+}
+```
+
+When pulling an index artifact, Helm also accepts:
+
+- an uncompressed index layer (`application/vnd.cncf.helm.repository.index.v1+yaml`);
+- pre-OCI-1.1 manifests that omit `artifactType` and set `config.mediaType` to `application/vnd.cncf.helm.repository.index.v1+yaml`;
+- JSON indexes (as JSON is a subset of YAML).
+
+Additional layers with other media types are ignored.
+A manifest with zero or more than one index layer fails to pull.
+
 ## Migrating from chart repos
 
-Migrating from classic [chart repositories](/topics/chart_repository.md)
-(index.yaml-based repos) is as simple using `helm pull`, then using `helm push` to upload the resulting `.tgz` files to a registry.
+Migrating from classic [chart repositories](/topics/chart_repository.md) (`index.yaml`-based HTTP repos) is as simple as using `helm pull`, then using `helm push` to upload the resulting `.tgz` files to a registry.
+If you also want to preserve a searchable repository catalog (`helm repo add`, `helm search repo`, and `@<alias>` dependencies) without running an HTTP server, generate the index with `helm repo index . --url oci://` and publish it to the registry with `helm repo push` (see [Chart repository indexes in OCI registries](#chart-repository-indexes-in-oci-registries)).
 
