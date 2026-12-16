@@ -165,9 +165,10 @@ Specify values that must be set with `required`:
 required "A valid foo is required!" .Bar
 ```
 
-If `.Bar` is empty or not defined (see [default](#default) on how this is 
-evaluated), the template will not render and will return the error message 
-supplied instead.
+If `.Bar` is not defined (`nil`) or is an empty string (`""`), the template will
+not render and will return the error message supplied instead. Unlike
+[default](#default), `required` does not treat the other empty values (`0`,
+`false`, `[]`, `{}`) as missing; those pass through unchanged.
 
 For more examples, see [Using the 'required' function](/howto/charts_tips_and_tricks.md#using-the-required-function).
 
