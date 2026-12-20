@@ -32,6 +32,7 @@ request](https://github.com/helm/helm-www/pulls).
 - [helm-migrate-values](https://github.com/OctopusDeployLabs/helm-migrate-values) - Plugin to migrate user-specified values across Helm chart versions to handle breaking schema changes in `values.yaml`
 - [helm-monitor](https://github.com/ContainerSolutions/helm-monitor) - Plugin to
   monitor a release and rollback based on Prometheus/ElasticSearch query
+- [helm-paymos](https://github.com/Paymos-labs/helm-paymos) - Helm plugin and companion chart to scaffold, lint, rotate signing secrets, and verify [Paymos](https://paymos.io/docs/webhooks/verify) webhooks.
 - [helm-release-plugin](https://github.com/JovianX/helm-release-plugin) - Plugin for Release management, Update release values, pulls(re-creates) helm Charts from deployed releases, set helm release TTL.
 - [helm-s3](https://github.com/hypnoglow/helm-s3) - Helm plugin that allows to
   use AWS S3 as a [private] chart repository
