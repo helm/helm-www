@@ -37,6 +37,11 @@ Helm plugins live in `$HELM_PLUGINS`. You can find the current value of this,
 including the default value when not set in the environment, using the
 `helm env` command.
 
+`$HELM_PLUGINS` can hold a list of directories,
+separated by `:` on Linux and macOS or `;` on Windows.
+Helm loads plugins from every directory in the list,
+and `helm plugin install` installs plugins into the first directory.
+
 The Helm plugin model is partially based on Git's plugin model. To that end,
 you may sometimes hear `helm` referred to as the _porcelain_ layer, with plugins
 being the _plumbing_. This is a shorthand way of suggesting that Helm provides
