@@ -957,6 +957,31 @@ parent chart. This also works backwards - if a subchart has a requirement that
 is not met in the subchart's `values.yaml` file, the parent chart *must* satisfy
 those restrictions in order to be valid.
 
+A schema can use `$ref` to reuse definitions.
+References within the schema file, such as `"$ref": "#/definitions/port"`, always work.
+Helm also downloads `$ref` targets that are `http` or `https` URLs,
+such as a shared schema for Kubernetes definitions.
+For each schema file, Helm applies these limits to remote references:
+
+- Total size of the downloaded schemas: 10 MiB
+- Number of remote schema documents: 64
+- Time for each download: 60 seconds
+- Time for all downloads: 64 minutes
+
+If a schema exceeds a limit, validation fails.
+
+Helm doesn't resolve `$ref` targets that point to files, including relative paths such as `definitions.json`.
+Validation fails with this error:
+
+```text
+external schema $ref resolution is not supported: <url>
+```
+
+Programs that use the Helm SDK can change the limits with variables in the
+`helm.sh/helm/v4/pkg/chart/common/util` package:
+`MaxRemoteSchemaSize`, `MaxRemoteSchemaRefs`, `RemoteSchemaTimeout`, and `RemoteSchemaTotalTimeout`.
+To turn off remote references, set `MaxRemoteSchemaSize` to `0`.
+
 Schema validation can be disabled by setting the option shown below.
 This is particularly useful in air-gapped environments when a chart's JSON Schema file contains remote references.
 ```console
