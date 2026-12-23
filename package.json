@@ -72,7 +72,7 @@
     "uuid": "14.0.1",
     "qs": "^6.17.1",
     "tinypool": "^2.1.2",
-    "postcss-selector-parser": "^7.1.6",
+    "postcss-selector-parser": "^7.2.1",
     "http-cache-semantics": "^4.3.0",
     "rimraf": "^6.1.4",
     "websocket-driver": "0.8.3",
