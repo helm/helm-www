@@ -102,6 +102,9 @@ Tools layered on top of Helm.
 - [Konveyor Move2Kube](https://konveyor.io/move2kube/) -
   Generate Helm charts for your
   existing projects.
+- [Krust](https://krust.io) - macOS desktop app for Kubernetes that lists Helm
+  releases and shows their history, values, manifests and revision diffs, with
+  rollback, without the Helm CLI
 - [Landscaper](https://github.com/Eneco/landscaper/) - "Landscaper takes a set
   of Helm Chart references with values (a desired state), and realizes this in a
   Kubernetes cluster."
