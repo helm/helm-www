@@ -122,6 +122,7 @@ que vous pouvez ou devez effectuer.
 
 Helm installe les ressources dans l'ordre suivant :
 
+- PriorityClass
 - Namespace
 - NetworkPolicy
 - ResourceQuota
@@ -132,6 +133,7 @@ Helm installe les ressources dans l'ordre suivant :
 - Secret
 - SecretList
 - ConfigMap
+- CSIDriver
 - StorageClass
 - PersistentVolume
 - PersistentVolumeClaim
@@ -154,6 +156,7 @@ Helm installe les ressources dans l'ordre suivant :
 - StatefulSet
 - Job
 - CronJob
+- IngressClass
 - Ingress
 - APIService
 - MutatingWebhookConfiguration
