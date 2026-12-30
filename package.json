@@ -45,7 +45,7 @@
     "jsdom": "^31.3.0",
     "postcss": "^8.5",
     "search-insights": "^2.0.0",
-    "webpack": "^5.114.1"
+    "webpack": "^5.114.4"
   },
   "browserslist": {
     "production": [
