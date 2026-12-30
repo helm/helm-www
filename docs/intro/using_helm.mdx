@@ -234,7 +234,7 @@ You can then override any of these settings in a YAML formatted file, and then
 pass that file during installation.
 
 ```console
-$ echo '{mariadb.auth.database: user0db, mariadb.auth.username: user0}' > values.yaml
+$ echo '{mariadb: {auth: {database: user0db, username: user0}}}' > values.yaml
 $ helm install -f values.yaml bitnami/wordpress --generate-name
 ```
 
@@ -369,7 +369,9 @@ In the above case, the `happy-panda` release is upgraded with the same chart,
 but with a new YAML file:
 
 ```yaml
-mariadb.auth.username: user1
+mariadb:
+  auth:
+    username: user1
 ```
 
 We can use `helm get values` to see whether that new setting took effect.
@@ -411,14 +413,23 @@ not a full list of cli flags. To see a description of all flags, just run `helm
 
 - `--timeout`: A [Go duration](https://golang.org/pkg/time/#ParseDuration) value
   to wait for Kubernetes commands to complete. This defaults to `5m0s`.
-- `--wait`: Waits until all Pods are in a ready state, PVCs are bound,
-  Deployments have minimum (`Desired` minus `maxUnavailable`) Pods in ready
-  state and Services have an IP address (and Ingress if a `LoadBalancer`) before
-  marking the release as successful. It will wait for as long as the `--timeout`
-  value. If timeout is reached, the release will be marked as `FAILED`. Note: In
-  scenarios where Deployment has `replicas` set to 1 and `maxUnavailable` is not
-  set to 0 as part of rolling update strategy, `--wait` will return as ready as
-  it has satisfied the minimum Pod in ready condition.
+- `--wait`: Waits until the resources in the release are ready before marking the
+  release as successful. It will wait for as long as the `--timeout` value. If
+  timeout is reached, the release will be marked as `FAILED`. You can pass one of
+  these wait strategies, for example `--wait=legacy`:
+  - `watcher`: Used when you pass `--wait` without a value. Helm watches the
+    resources and works out their status with
+    [kstatus](https://github.com/kubernetes-sigs/cli-utils/blob/master/pkg/kstatus/README.md).
+    A Deployment is ready when all of its replicas are updated and available,
+    and a PVC is ready when it is bound. A custom resource with a `Ready`
+    condition is ready when that condition is `True`. Helm does not wait for a
+    `LoadBalancer` Service to get an external address.
+  - `legacy`: The Helm 3 behavior. A Deployment is ready when it has the minimum
+    (`Desired` minus `maxUnavailable`) Pods in ready state, so one with
+    `replicas: 1` and `maxUnavailable: 1` is ready before its Pod is. Helm waits
+    for a `LoadBalancer` Service to get an external address, and does not check
+    custom resources.
+  - `hookOnly`: The default when `--wait` is not set. Helm waits for hooks only.
 - `--no-hooks`: This skips running hooks for the command
 
 ## 'helm uninstall': Uninstalling a Release
