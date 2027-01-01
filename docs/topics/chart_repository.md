@@ -22,7 +22,7 @@ chart repository, you may want to consider using an
 
 ## Create a chart repository
 
-A _chart repository_ is an HTTP server that houses an `index.yaml` file and
+A _chart repository_ is an HTTP server (or an [OCI registry holding an index artifact](/topics/registries.mdx#chart-repository-indexes-in-oci-registries)) that houses an `index.yaml` file and
 optionally some packaged charts.  When you're ready to share your charts, the
 preferred way to do so is by uploading them to a chart repository.
 
@@ -111,9 +111,17 @@ entries:
 generated: 2016-10-06T16:23:20.499029981-06:00
 ```
 
+Entries in `urls` may also be `oci://` chart references (generated with `helm repo index --url oci://<host>/<path>`).
+When the index itself is hosted in an OCI registry, `urls` may use relative references such as `./alpine:0.2.0` (generated with `helm repo index --url oci://`), which resolve against the index artifact's parent namespace in the registry.
+
 ## Hosting Chart Repositories
 
 This part shows several ways to serve a chart repository.
+
+### OCI registry
+
+You can host both packaged charts and `index.yaml` in any OCI-compliant container registry without running an HTTP server, using `helm push`, `helm repo index --url oci://`, and `helm repo push`.
+See [Chart repository indexes in OCI registries](/topics/registries.mdx#chart-repository-indexes-in-oci-registries) for the artifact format, publishing and consumption workflow, credentials, mirroring, and caveats.
 
 ### Google Cloud Storage
 
